@@ -497,7 +497,7 @@ class LauncherHTTPHandler(http.server.SimpleHTTPRequestHandler):
             allowed_dirs.append(Path(validated["status"]["anyps5_source_resolved"]).resolve())
 
         is_allowed = any(exe_path.is_relative_to(d) for d in allowed_dirs)
-        if not is_allowed and not str(exe_path).lower().endswith(".exe"):
+        if not is_allowed:
             self.send_json({"success": False, "error": "Execution path not in allowed directories."}, status=403)
             return
 

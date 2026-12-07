@@ -183,5 +183,28 @@ class TestServerEndpoints(unittest.TestCase):
                 except OSError:
                     pass
 
+    def test_launch_rejects_exe_outside_allowed_directories(self):
+        # Regression test: /api/launch previously allowed ANY path ending in
+        # ".exe" to execute even when it fell outside every allowed directory
+        # (BASE_DIR, library_folder, output_folder, anyps5_source_path),
+        # because the containment check was skipped whenever the extension
+        # was ".exe". An attacker-controlled path like "/tmp/evil.exe" or
+        # "C:\\Windows\\System32\\cmd.exe" renamed to end in ".exe" would
+        # bypass the directory allow-list entirely. It must now be rejected.
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            outside_exe = Path(tmp) / "outside.exe"
+            outside_exe.write_text("not really an executable")
+            try:
+                status, res = self._post_json("/api/launch", {
+                    "title": "Malicious",
+                    "executable": str(outside_exe)
+                })
+            except urllib.error.HTTPError as e:
+                status = e.code
+                res = json.loads(e.read().decode("utf-8"))
+            self.assertEqual(status, 403)
+            self.assertFalse(res.get("success"))
+
 if __name__ == "__main__":
     unittest.main()
